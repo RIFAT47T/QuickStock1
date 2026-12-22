@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>QuickStock Lite</title>
+<style>
+  :root {
+    --bg: #f7f8fa;
+    --card: #ffffff;
+    --soft: #f1f3f6;
+    --text: #181c24;
+    --muted: #6b7280;
+    --line: #e6e8ed;
+    --primary: #0f766e;
+    --primary-bg: #ebf7f5;
+    --danger: #dc2626;
+    --danger-bg: #fef2f2;
+    --warn: #b45309;
+    --warn-bg: #fffbeb;
+    --ok: #15803d;
+    --r: 14px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: 15px;
+    line-height: 1.4;
+    overflow-x: hidden;
+  }
+  .wrap { max-width: 640px; margin: 0 auto; min-height: 100vh; padding-bottom: 84px; }
+
+  /* Minimal Top Bar */
+  .top {
+    position: sticky; top: 0; z-index: 20;
+    background: rgba(255,255,255,.94); backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line);
+    padding: 12px 16px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .brand { font-size: 18px; font-weight: 700; letter-spacing: -.02em; display: flex; align-items: center; gap: 8px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+  .icon-btn {
+    width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--card); color: var(--text); display: grid; place-items: center; cursor: pointer;
+  }
+  .icon-btn:active { background: var(--soft); }
+
+  /* Views */
+  .view { display: none; padding: 14px 16px; }
+  .view.active { display: block; }
+
+  /* Compact Summary Strip */
+  .summary {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--r);
+    padding: 11px 14px; margin-bottom: 12px;
+  }
+  .sum-main { font-size: 14px; color: var(--muted); }
+  .sum-main strong { color: var(--text); font-weight: 700; }
+  .sum-val { font-size: 16px; font-weight: 700; color: var(--primary); }
+  .low-pill {
+    font-size: 12px; font-weight: 600; color: var(--warn); background: var(--warn-bg);
+    padding: 3px 9px; border-radius: 99px; cursor: pointer; border: none;
+  }
+
+  /* Search + Simple Chips */
+  .search {
+    width: 100%; height: 44px; padding: 0 14px;
+    border-radius: 12px; border: 1px solid var(--line); background: var(--card);
+    font-size: 15px; color: var(--text); outline: none; margin-bottom: 10px;
+  }
+  .search:focus { border-color: var(--primary); }
+  .chips { display: flex; gap: 7px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 10px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip {
+    flex-shrink: 0; height: 32px; padding: 0 13px; border-radius: 99px;
+    border: 1px solid var(--line); background: var(--card); color: var(--muted);
+    font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  .chip.active { background: var(--text); border-color: var(--text); color: #fff; }
+
+  /* Lite Product Row */
+  .list { display: flex; flex-direction: column; gap: 8px; }
+  .item {
+    display: flex; align-items: center; gap: 12px;
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--r);
+    padding: 11px; cursor: pointer;
+  }
+  .item:active { background: var(--soft); }
+  .thumb {
+    width: 56px; height: 56px; border-radius: 11px; background: var(--soft);
+    flex-shrink: 0; overflow: hidden; display: grid; place-items: center; color: var(--muted);
+  }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .info { flex: 1; min-width: 0; }
+  .name { font-size: 15px; font-weight: 650; margin: 0 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sub { font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .sub .val { color: var(--text); font-weight: 600; }
+  .tag { font-size: 11px; font-weight: 600; color: var(--primary); background: var(--primary-bg); padding: 1px 6px; border-radius: 5px; }
+  .tag.low { color: var(--warn); background: var(--warn-bg); }
+  .tag.zero { color: var(--danger); background: var(--danger-bg); }
+
+  .qty-ctrl { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+  .qbtn {
+    width: 32px; height: 32px; border-radius: 9px; border: 1px solid var(--line);
+    background: var(--soft); color: var(--text); font-size: 17px; font-weight: 600; cursor: pointer;
+    display: grid; place-items: center;
+  }
+  .qbtn:active { background: #e2e6ec; }
+  .qnum { min-width: 26px; text-align: center; font-size: 14px; font-weight: 700; }
+
+  .empty { text-align: center; padding: 38px 18px; background: var(--card); border: 1px dashed var(--line); border-radius: var(--r); color: var(--muted); }
+  .empty p { margin: 0 0 14px; }
+
+  /* Clean Form */
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; }
+  .mode {
+    display: grid; grid-template-columns: 1fr 1fr; background: var(--soft);
+    padding: 3px; border-radius: 11px; margin-bottom: 16px;
+  }
+  .mbtn {
+    height: 38px; border: none; border-radius: 8px; background: transparent;
+    color: var(--muted); font-size: 14px; font-weight: 600; cursor: pointer;
+  }
+  .mbtn.active { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.07); }
+
+  .field { margin-bottom: 13px; }
+  label { display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; margin-bottom: 5px; }
+  .req { color: var(--danger); }
+  .hint { font-size: 11px; font-weight: 400; color: var(--muted); }
+  input, select {
+    width: 100%; height: 48px; padding: 0 13px; border-radius: 11px;
+    border: 1.5px solid var(--line); background: var(--card); color: var(--text);
+    font-size: 16px; font-family: inherit; outline: none;
+  }
+  input:focus, select:focus { border-color: var(--primary); }
+  input.bad { border-color: var(--danger); }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+
+  /* Photo picker */
+  .photo-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .pbtn {
+    height: 46px; border-radius: 11px; border: 1px solid var(--line); background: var(--soft);
+    color: var(--text); font-size: 14px; font-weight: 600; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .pbtn.cam { background: var(--primary-bg); border-color: #cde8e4; color: var(--primary); }
+  .pbtn:active { opacity: .85; }
+  .preview { display: none; align-items: center; gap: 12px; padding: 10px; border: 1px solid var(--line); border-radius: 11px; background: var(--soft); }
+  .preview.show { display: flex; }
+  .preview img { width: 64px; height: 64px; border-radius: 9px; object-fit: cover; background: #fff; flex-shrink: 0; }
+  .pmeta { flex: 1; min-width: 0; font-size: 12px; color: var(--muted); }
+  .pactions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .mini {
+    height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--card); color: var(--text); font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  .mini.del { color: var(--danger); background: var(--danger-bg); border-color: #fecaca; }
+  .hidden { display: none; }
+  .err { font-size: 12px; color: var(--danger); margin-top: 4px; display: none; }
+  .err.show { display: block; }
+
+  /* Live Stock Value */
+  .calc {
+    display: flex; justify-content: space-between; align-items: center;
+    background: var(--primary-bg); border-radius: 11px; padding: 11px 14px; margin: 4px 0 13px;
+  }
+  .calc small { display: block; font-size: 11px; color: var(--primary); font-weight: 600; }
+  .calc strong { font-size: 17px; color: var(--primary); }
+  .calc .prof { font-size: 14px; color: var(--ok); font-weight: 700; }
+  .calc .prof.neg { color: var(--danger); }
+
+  /* Expandable More Details */
+  .more-btn {
+    width: 100%; height: 44px; padding: 0 13px; border-radius: 11px;
+    border: 1px solid var(--line); background: var(--soft); color: var(--text);
+    font-size: 14px; font-weight: 600; display: flex; align-items: center; justify-content: space-between;
+    cursor: pointer; margin-bottom: 12px;
+  }
+  .more-body { display: none; }
+  .more-body.open { display: block; }
+
+  /* IMEI box */
+  .imei-box { background: #eff6ff; border: 1px solid #dbeafe; border-radius: 11px; padding: 11px; margin-top: 6px; }
+  .imei-row { display: flex; gap: 6px; }
+  .imei-row input { height: 42px; font-size: 14px; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .itag {
+    display: inline-flex; align-items: center; gap: 5px; background: #fff; border: 1px solid #bfdbfe;
+    border-radius: 7px; padding: 4px 8px; font-size: 12px; font-family: ui-monospace, monospace;
+  }
+  .itag button { border: none; background: none; color: var(--danger); font-size: 15px; cursor: pointer; padding: 0; }
+
+  /* Primary Buttons */
+  .btn {
+    height: 48px; padding: 0 18px; border-radius: 12px; border: none;
+    font-size: 15px; font-weight: 700; cursor: pointer; display: inline-flex;
+    align-items: center; justify-content: center; gap: 6px;
+  }
+  .btn-main { width: 100%; background: var(--primary); color: #fff; }
+  .btn-soft { background: var(--soft); color: var(--text); border: 1px solid var(--line); }
+  .btn-del { background: var(--danger); color: #fff; }
+  .btn-row { display: flex; gap: 8px; margin-top: 6px; }
+
+  /* Clean 2-Button Bottom Bar */
+  .bar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+    background: rgba(255,255,255,.97); border-top: 1px solid var(--line);
+    padding: 9px 16px calc(9px + env(safe-area-inset-bottom, 0px));
+  }
+  .bar-in { max-width: 640px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1.35fr; gap: 10px; }
+  .bnav {
+    height: 46px; border-radius: 12px; border: 1px solid var(--line); background: var(--card);
+    color: var(--muted); font-size: 14px; font-weight: 700; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .bnav.active { color: var(--text); background: var(--soft); border-color: #d4d9e2; }
+  .bnav.add { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+  /* Modal */
+  .modal {
+    display: none; position: fixed; inset: 0; z-index: 50;
+    background: rgba(17,24,39,.45); padding: 14px; align-items: flex-end; justify-content: center;
+  }
+  @media (min-width: 520px) { .modal { align-items: center; } }
+  .modal.open { display: flex; }
+  .sheet {
+    width: 100%; max-width: 460px; max-height: 88vh; overflow-y: auto;
+    background: var(--card); border-radius: 16px; padding: 16px;
+  }
+  .mhead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .mhead h3 { margin: 0; font-size: 17px; }
+  .hero { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; }
+  .hero-img { width: 78px; height: 78px; border-radius: 12px; background: var(--soft); overflow: hidden; display: grid; place-items: center; flex-shrink: 0; color: var(--muted); }
+  .hero-img img { width: 100%; height: 100%; object-fit: cover; }
+  .grid-kv { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+  .kv { background: var(--soft); border-radius: 10px; padding: 9px 11px; }
+  .kv small { display: block; font-size: 11px; color: var(--muted); }
+  .kv strong { font-size: 14px; word-break: break-word; }
+
+  .srow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+  .srow:last-child { border-bottom: none; }
+  .srow h4 { margin: 0; font-size: 14px; }
+  .srow p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 78px; transform: translateX(-50%) translateY(10px);
+    background: #181c24; color: #fff; padding: 9px 15px; border-radius: 99px;
+    font-size: 13px; font-weight: 600; opacity: 0; pointer-events: none; transition: .2s; z-index: 70;
+    max-width: calc(100vw - 32px); text-align: center;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast.err { background: var(--danger); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><span class="dot" title="Offline ready"></span>QuickStock</div>
+    <button type="button" class="icon-btn" id="btnSettings" aria-label="Settings">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.4 1.1H21a2 2 0 0 1 0 4h-.09c-.63.08-1.14.5-1.51 1z"/></svg>
+    </button>
+  </header>
+
+  <!-- STOCK LIST VIEW -->
+  <main class="view active" id="vList">
+    <div class="summary">
+      <div class="sum-main"><strong id="sCount">0</strong> items · <strong id="sUnits">0</strong> pcs</div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button type="button" class="low-pill" id="lowPill" style="display:none;">0 low</button>
+        <div class="sum-val" id="sVal">৳0</div>
+      </div>
+    </div>
+
+    <input type="search" class="search" id="search" placeholder="Search product, SKU, or IMEI...">
+
+    <div class="chips" id="chips">
+      <button type="button" class="chip active" data-f="all">All</button>
+      <button type="button" class="chip" data-f="phone">Phones</button>
+      <button type="button" class="chip" data-f="acc">Accessories</button>
+      <button type="button" class="chip" data-f="low">Low Stock</button>
+    </div>
+
+    <div class="list" id="list"></div>
+  </main>
+
+  <!-- ADD / EDIT VIEW -->
+  <main class="view" id="vAdd">
+    <div class="card">
+      <div class="mode">
+        <button type="button" class="mbtn active" id="mQuick">Quick Add</button>
+        <button type="button" class="mbtn" id="mDetail">Detailed Add</button>
+      </div>
+
+      <form id="form" novalidate>
+        <input type="hidden" id="editId">
+
+        <div class="field">
+          <label for="fName">Product Name <span class="req">*</span></label>
+          <input id="fName" placeholder="e.g. 25W Charger or Galaxy A55" autocomplete="off">
+          <div class="err" id="eName">Enter a product name.</div>
+        </div>
+
+        <div class="field">
+          <label>Photo <span class="hint">Optional • Offline</span></label>
+          <input type="file" id="camIn" class="hidden" accept="image/*" capture="environment">
+          <input type="file" id="galIn" class="hidden" accept="image/*">
+
+          <div class="photo-bar" id="pEmpty">
+            <button type="button" class="pbtn cam" id="bCam">Camera</button>
+            <button type="button" class="pbtn" id="bGal">Gallery</button>
+          </div>
+          <div class="preview" id="pPrev">
+            <img id="pImg" alt="Preview">
+            <div class="pmeta">
+              <div id="pMeta">Compressed offline</div>
+              <div class="pactions">
+                <button type="button" class="mini" id="bCam2">Camera</button>
+                <button type="button" class="mini" id="bGal2">Gallery</button>
+                <button type="button" class="mini del" id="bRem">Remove</button>
+              </div>
+            </div>
+          </div>
+          <div class="err" id="eImg"></div>
+        </div>
+
+        <div class="row3">
+          <div class="field">
+            <label for="fBuy">Buy <span class="req">*</span></label>
+            <input type="number" inputmode="decimal" step="any" min="0" id="fBuy" placeholder="0">
+            <div class="err" id="eBuy">Required</div>
+          </div>
+          <div class="field">
+            <label for="fSell">Sell <span class="req">*</span></label>
+            <input type="number" inputmode="decimal" step="any" min="0" id="fSell" placeholder="0">
+            <div class="err" id="eSell">Required</div>
+          </div>
+          <div class="field">
+            <label for="fQty">Qty <span class="req">*</span></label>
+            <input type="number" inputmode="numeric" step="1" min="0" id="fQty" placeholder="1">
+            <div class="err" id="eQty">Required</div>
+          </div>
+        </div>
+
+        <div class="calc">
+          <div><small>Stock Value (Buy × Qty)</small><strong id="cVal">৳0</strong></div>
+          <div style="text-align:right;"><small>Est. Profit</small><span class="prof" id="cProf">৳0</span></div>
+        </div>
+
+        <button type="button" class="more-btn" id="moreBtn">
+          <span>More Details (Optional)</span>
+          <span id="moreIcon">+</span>
+        </button>
+
+        <div class="more-body" id="moreBody">
+          <div class="row2">
+            <div class="field"><label for="fBrand">Brand</label><input id="fBrand" placeholder="Samsung, Anker"></div>
+            <div class="field">
+              <label for="fCat">Category</label>
+              <select id="fCat">
+                <option value="">General</option>
+                <option value="Mobile Phone">Mobile Phone</option>
+                <option value="Charger">Charger</option>
+                <option value="Cable">Cable</option>
+                <option value="Earbuds">Earbuds / Audio</option>
+                <option value="Case">Case / Cover</option>
+                <option value="Glass">Screen Protector</option>
+                <option value="Power Bank">Power Bank</option>
+                <option value="Battery">Battery</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+          </div>
+          <div class="row2">
+            <div class="field"><label for="fModel">Model</label><input id="fModel" placeholder="A55 5G"></div>
+            <div class="field"><label for="fRam">RAM / ROM</label><input id="fRam" placeholder="8 / 256GB"></div>
+          </div>
+          <div class="row2">
+            <div class="field"><label for="fColor">Color</label><input id="fColor" placeholder="Black"></div>
+            <div class="field"><label for="fSku">SKU / Barcode</label><input id="fSku" placeholder="Code"></div>
+          </div>
+          <div class="row2">
+            <div class="field"><label for="fMin">Min Stock Alert</label><input type="number" inputmode="numeric" min="0" id="fMin" placeholder="3"></div>
+            <div class="field"><label for="fWar">Warranty</label><input id="fWar" placeholder="12 months"></div>
+          </div>
+
+          <div class="field">
+            <label style="align-items:center;cursor:pointer;">
+              <span>Track IMEI <span class="hint">(Phones only)</span></span>
+              <input type="checkbox" id="fTrack" style="width:20px;height:20px;accent-color:var(--primary);">
+            </label>
+            <div class="imei-box hidden" id="imeiBox">
+              <div class="imei-row">
+                <input type="text" inputmode="numeric" maxlength="17" id="imeiIn" placeholder="15-digit IMEI">
+                <button type="button" class="btn btn-soft" id="bAddImei" style="height:42px;padding:0 14px;">Add</button>
+              </div>
+              <div class="tags" id="imeiTags"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button type="button" class="btn btn-soft hidden" id="bCancel">Cancel</button>
+          <button type="submit" class="btn btn-main" id="bSave">Save Product</button>
+        </div>
+      </form>
+    </div>
+  </main>
+
+  <!-- SETTINGS VIEW -->
+  <main class="view" id="vSet">
+    <div class="card">
+      <div class="srow">
+        <div><h4>Currency</h4><p>Displayed across all prices</p></div>
+        <select id="curSel" style="width:105px;height:40px;font-size:14px;">
+          <option value="৳">৳ BDT</option>
+          <option value="$">$ USD</option>
+          <option value="₹">₹ INR</option>
+          <option value="€">€ EUR</option>
+        </select>
+      </div>
+      <div class="srow">
+        <div><h4>Offline Storage</h4><p id="storTxt">0 KB used</p></div>
+        <span class="tag" id="storCnt">0 items</span>
+      </div>
+      <div class="srow">
+        <div><h4>Backup JSON</h4><p>Save all data &amp; photos</p></div>
+        <button type="button" class="mini" id="bExp">Export</button>
+      </div>
+      <div class="srow">
+        <div><h4>Restore JSON</h4><p>Load from backup file</p></div>
+        <div>
+          <input type="file" id="impIn" class="hidden" accept=".json,application/json">
+          <button type="button" class="mini" id="bImp">Import</button>
+        </div>
+      </div>
+      <div class="srow">
+        <div><h4>Sample Items</h4><p>Load starter products</p></div>
+        <button type="button" class="mini" id="bSample">Reset</button>
+      </div>
+      <div class="srow">
+        <div><h4>Clear All</h4><p>Delete everything locally</p></div>
+        <button type="button" class="mini del" id="bClear">Clear</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Simple 2-Button Bottom Bar -->
+<nav class="bar">
+  <div class="bar-in">
+    <button type="button" class="bnav active" id="navStock">Stock</button>
+    <button type="button" class="bnav add" id="navAdd">+ Add Product</button>
+  </div>
+</nav>
+
+<!-- Detail Modal -->
+<div class="modal" id="dModal">
+  <div class="sheet">
+    <div class="mhead">
+      <h3 id="dTitle">Details</h3>
+      <button type="button" class="icon-btn" id="dClose" aria-label="Close">&times;</button>
+    </div>
+    <div id="dBody"></div>
+    <input type="file" id="dCamIn" class="hidden" accept="image/*" capture="environment">
+    <input type="file" id="dGalIn" class="hidden" accept="image/*">
+  </div>
+</div>
+
+<!-- Confirm Modal -->
+<div class="modal" id="cModal">
+  <div class="sheet" style="max-width:340px;">
+    <h3 id="cTitle" style="margin:0 0 6px;">Confirm</h3>
+    <p id="cMsg" style="margin:0 0 16px;font-size:14px;color:var(--muted);"></p>
+    <div class="btn-row">
+      <button type="button" class="btn btn-soft" id="cNo" style="flex:1;">Cancel</button>
+      <button type="button" class="btn btn-del" id="cYes" style="flex:1;">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  "use strict";
+  const KEY = "qs_lite_items_v1";
+  const SET = "qs_lite_cfg_v1";
+  const MAX_DIM = 720;
+  const QUALITY = 0.68;
+
+  const SAMPLES = [
+    { id: "s1", name: "Samsung Galaxy A55 5G", buy: 36500, sell: 41990, qty: 2, img: "", imeta: "", brand: "Samsung", cat: "Mobile Phone", model: "A55", ram: "8 / 256GB", color: "Iceblue", sku: "SAM-A55", min: 2, war: "12 mo", track: true, imeis: ["354829104728191", "354829104728209"] },
+    { id: "s2", name: "25W USB-C Charger", buy: 680, sell: 1150, qty: 14, img: "", imeta: "", brand: "", cat: "Charger", model: "", ram: "", color: "Black", sku: "", min: 5, war: "6 mo", track: false, imeis: [] },
+    { id: "s3", name: "9D Tempered Glass", buy: 45, sell: 150, qty: 3, img: "", imeta: "", brand: "", cat: "Glass", model: "", ram: "", color: "", sku: "", min: 10, war: "", track: false, imeis: [] }
+  ];
+
+  let items = [], cfg = { cur: "৳" }, filter = "all", fImg = "", fMeta = "", fImeis = [], detailId = null, onConfirm = null, tTimer = null;
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const money = (n) => cfg.cur + (Math.round((Number(n) || 0) * 100) / 100).toLocaleString(undefined, { maximumFractionDigits: 2 });
+
+  const rStore = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
+  const wStore = (k, v) => {
+    try { localStorage.setItem(k, JSON.stringify(v)); return true; }
+    catch { toast("Storage full — remove old photos or export backup", 1); return false; }
+  };
+
+  function toast(msg, err) {
+    const t = $("toast");
+    t.textContent = msg;
+    t.className = "toast show" + (err ? " err" : "");
+    clearTimeout(tTimer);
+    tTimer = setTimeout(() => { t.className = "toast"; }, 2200);
+  }
+
+  function ask(title, msg, fn) {
+    $("cTitle").textContent = title;
+    $("cMsg").textContent = msg;
+    onConfirm = fn;
+    $("cModal").classList.add("open");
+  }
+
+  function icon(cat) {
+    if (cat === "Mobile Phone") return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="2" width="12" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>`;
+    if (cat === "Charger" || cat === "Power Bank" || cat === "Battery") return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`;
+    return `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>`;
+  }
+
+  function compress(file) {
+    return new Promise((res, rej) => {
+      if (!file || !file.type.startsWith("image/")) return rej(new Error("Select a valid image."));
+      const fr = new FileReader();
+      fr.onerror = () => rej(new Error("Cannot read image. Check gallery permission."));
+      fr.onload = () => {
+        const im = new Image();
+        im.onerror = () => rej(new Error("Unsupported image format."));
+        im.onload = () => {
+          let w = im.width, h = im.height;
+          if (w > MAX_DIM || h > MAX_DIM) {
+            if (w >= h) { h = Math.round(h * MAX_DIM / w); w = MAX_DIM; }
+            else { w = Math.round(w * MAX_DIM / h); h = MAX_DIM; }
+          }
+          const c = document.createElement("canvas");
+          c.width = w; c.height = h;
+          const ctx = c.getContext("2d");
+          ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(im, 0, 0, w, h);
+          const url = c.toDataURL("image/jpeg", QUALITY);
+          const kb = Math.max(1, Math.round(url.length * 0.75 / 1024));
+          res({ url, meta: `${w}×${h} · ${kb} KB` });
+        };
+        im.src = fr.result;
+      };
+      fr.readAsDataURL(file);
+    });
+  }
+
+  function isLow(p) {
+    if (p.qty <= 0) return true;
+    return p.min !== "" && p.min != null && p.qty <= Number(p.min);
+  }
+
+  function showView(v) {
+    ["vList", "vAdd", "vSet"].forEach((id) => $(id).classList.toggle("active", id === v));
+    $("navStock").classList.toggle("active", v === "vList");
+    if (v === "vList") renderList();
+    if (v === "vSet") updateStor();
+    window.scrollTo(0, 0);
+  }
+
+  function setMode(detail) {
+    $("mQuick").classList.toggle("active", !detail);
+    $("mDetail").classList.toggle("active", detail);
+    $("moreBody").classList.toggle("open", detail);
+    $("moreIcon").textContent = detail ? "−" : "+";
+  }
+
+  function updateCalc() {
+    const b = Math.max(0, parseFloat($("fBuy").value) || 0);
+    const s = Math.max(0, parseFloat($("fSell").value) || 0);
+    const q = Math.max(0, parseInt($("fQty").value, 10) || 0);
+    $("cVal").textContent = money(b * q);
+    const p = (s - b) * q;
+    $("cProf").textContent = (p >= 0 ? "+" : "") + money(p);
+    $("cProf").className = "prof" + (p < 0 ? " neg" : "");
+  }
+
+  function renderPhoto() {
+    $("pEmpty").style.display = fImg ? "none" : "grid";
+    $("pPrev").classList.toggle("show", Boolean(fImg));
+    if (fImg) { $("pImg").src = fImg; $("pMeta").textContent = fMeta || "Saved offline"; }
+    else $("pImg").removeAttribute("src");
+  }
+
+  function renderFImeis() {
+    $("imeiTags").innerHTML = fImeis.map((c, i) =>
+      `<span class="itag">${esc(c)}<button type="button" data-i="${i}">&times;</button></span>`
+    ).join("");
+    $("imeiTags").querySelectorAll("button").forEach((b) => {
+      b.onclick = () => { fImeis.splice(Number(b.dataset.i), 1); renderFImeis(); };
+    });
+  }
+
+  function resetForm() {
+    $("form").reset();
+    $("editId").value = "";
+    $("bSave").textContent = "Save Product";
+    $("bCancel").classList.add("hidden");
+    $("imeiBox").classList.add("hidden");
+    $("fTrack").checked = false;
+    $("eImg").classList.remove("show");
+    ["fName", "fBuy", "fSell", "fQty"].forEach((id) => $(id).classList.remove("bad"));
+    ["eName", "eBuy", "eSell", "eQty"].forEach((id) => $(id).classList.remove("show"));
+    fImg = ""; fMeta = ""; fImeis = [];
+    renderPhoto(); renderFImeis(); updateCalc(); setMode(false);
+  }
+
+  function renderList() {
+    let units = 0, val = 0, lowCnt = 0;
+    items.forEach((p) => {
+      units += Number(p.qty) || 0;
+      val += (Number(p.qty) || 0) * (Number(p.buy) || 0);
+      if (isLow(p)) lowCnt++;
+    });
+    $("sCount").textContent = items.length;
+    $("sUnits").textContent = units;
+    $("sVal").textContent = money(val);
+    $("lowPill").style.display = lowCnt ? "inline-block" : "none";
+    $("lowPill").textContent = `${lowCnt} low`;
+
+    const q = $("search").value.trim().toLowerCase();
+    const list = items.filter((p) => {
+      if (filter === "phone" && !(p.cat === "Mobile Phone" || p.track)) return false;
+      if (filter === "acc" && (p.cat === "Mobile Phone" || p.track)) return false;
+      if (filter === "low" && !isLow(p)) return false;
+      if (!q) return true;
+      return [p.name, p.brand, p.model, p.sku, ...(p.imeis || [])].join(" ").toLowerCase().includes(q);
+    });
+
+    const el = $("list");
+    if (!list.length) {
+      el.innerHTML = `<div class="empty"><p>${items.length ? "No matching items." : "No products yet."}</p><button type="button" class="btn btn-main" style="max-width:200px;" id="eAdd">+ Quick Add</button></div>`;
+      $("eAdd").onclick = () => { resetForm(); showView("vAdd"); };
+      return;
+    }
+
+    el.innerHTML = list.map((p) => {
+      const sv = (Number(p.buy) || 0) * (Number(p.qty) || 0);
+      const lowTag = p.qty <= 0 ? `<span class="tag zero">Out</span>` : (isLow(p) ? `<span class="tag low">Low</span>` : "");
+      const imTag = (p.imeis && p.imeis.length) ? `<span class="tag">${p.imeis.length} IMEI</span>` : "";
+      return `
+        <div class="item" data-id="${esc(p.id)}">
+          <div class="thumb">${p.img ? `<img src="${p.img}" alt="">` : icon(p.cat)}</div>
+          <div class="info">
+            <div class="name">${esc(p.name)}</div>
+            <div class="sub">
+              <span>${money(p.sell)}</span>
+              <span class="val">· Val ${money(sv)}</span>
+              ${lowTag}${imTag}
+            </div>
+          </div>
+          <div class="qty-ctrl">
+            <button type="button" class="qbtn" data-d="-1" data-id="${esc(p.id)}">&minus;</button>
+            <span class="qnum">${p.qty}</span>
+            <button type="button" class="qbtn" data-d="1" data-id="${esc(p.id)}">+</button>
+          </div>
+        </div>`;
+    }).join("");
+
+    el.querySelectorAll(".item").forEach((row) => {
+      row.onclick = (e) => { if (!e.target.closest(".qty-ctrl")) openDetail(row.dataset.id); };
+    });
+    el.querySelectorAll(".qbtn").forEach((b) => {
+      b.onclick = (e) => {
+        e.stopPropagation();
+        const p = items.find((x) => x.id === b.dataset.id);
+        if (!p) return;
+        p.qty = Math.max(0, (Number(p.qty) || 0) + Number(b.dataset.d));
+        wStore(KEY, items);
+        renderList();
+      };
+    });
+  }
+
+  function openDetail(id) {
+    const p = items.find((x) => x.id === id);
+    if (!p) return;
+    detailId = id;
+    $("dTitle").textContent = p.name;
+    const sv = (Number(p.buy) || 0) * (Number(p.qty) || 0);
+    const opts = [["Brand", p.brand], ["Category", p.cat], ["Model", p.model], ["RAM / ROM", p.ram], ["Color", p.color], ["SKU", p.sku], ["Min Alert", p.min], ["Warranty", p.war]].filter((r) => r[1] !== "" && r[1] != null);
+
+    $("dBody").innerHTML = `
+      <div class="hero">
+        <div class="hero-img">${p.img ? `<img src="${p.img}" alt="">` : icon(p.cat)}</div>
+        <div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">${p.img ? (esc(p.imeta) || "Saved offline") : "No photo yet"}</div>
+          <div class="pactions">
+            <button type="button" class="mini" id="dCam">Camera</button>
+            <button type="button" class="mini" id="dGal">Gallery</button>
+            ${p.img ? `<button type="button" class="mini del" id="dRem">Remove</button>` : ""}
+          </div>
+        </div>
+      </div>
+      <div class="grid-kv">
+        <div class="kv"><small>Buy Price</small><strong>${money(p.buy)}</strong></div>
+        <div class="kv"><small>Sell Price</small><strong>${money(p.sell)}</strong></div>
+        <div class="kv"><small>Quantity</small><strong>${p.qty}</strong></div>
+        <div class="kv"><small>Stock Value</small><strong style="color:var(--primary);">${money(sv)}</strong></div>
+      </div>
+      ${opts.length ? `<div class="grid-kv">${opts.map(([k, v]) => `<div class="kv"><small>${esc(k)}</small><strong>${esc(v)}</strong></div>`).join("")}</div>` : ""}
+      ${(p.track || (p.imeis && p.imeis.length)) ? `
+        <div class="imei-box" style="margin-bottom:12px;">
+          <div style="font-size:12px;font-weight:700;color:#1e40af;margin-bottom:6px;">IMEI (${p.imeis.length})</div>
+          <div class="tags" style="margin-top:0;">${p.imeis.map((c, i) => `<span class="itag">${esc(c)}<button type="button" data-di="${i}">&times;</button></span>`).join("") || `<span class="hint">None yet</span>`}</div>
+          <div class="imei-row" style="margin-top:8px;">
+            <input type="text" inputmode="numeric" maxlength="17" id="dImeiIn" placeholder="Add IMEI">
+            <button type="button" class="btn btn-soft" id="dImeiAdd" style="height:42px;padding:0 12px;">Add</button>
+          </div>
+        </div>` : ""}
+      <div class="btn-row">
+        <button type="button" class="btn btn-soft" id="dEdit" style="flex:1;">Edit</button>
+        <button type="button" class="btn btn-del" id="dDel" style="flex:0.8;">Delete</button>
+      </div>`;
+
+    $("dCam").onclick = () => $("dCamIn").click();
+    $("dGal").onclick = () => $("dGalIn").click();
+    if ($("dRem")) $("dRem").onclick = () => { p.img = ""; p.imeta = ""; wStore(KEY, items); openDetail(id); renderList(); };
+    if ($("dImeiAdd")) $("dImeiAdd").onclick = () => {
+      const code = $("dImeiIn").value.trim();
+      if (!/^\d{8,17}$/.test(code)) return toast("Enter 8–17 digits", 1);
+      if (items.some((x) => (x.imeis || []).includes(code))) return toast("Duplicate IMEI", 1);
+      p.imeis.push(code);
+      if (p.qty < p.imeis.length) p.qty = p.imeis.length;
+      wStore(KEY, items); openDetail(id); renderList(); toast("IMEI added");
+    };
+    $("dBody").querySelectorAll("button[data-di]").forEach((b) => {
+      b.onclick = () => { p.imeis.splice(Number(b.dataset.di), 1); wStore(KEY, items); openDetail(id); renderList(); };
+    });
+    $("dEdit").onclick = () => startEdit(p);
+    $("dDel").onclick = () => ask("Delete Product?", `Remove "${p.name}"?`, () => {
+      items = items.filter((x) => x.id !== id);
+      wStore(KEY, items); $("dModal").classList.remove("open"); renderList(); toast("Deleted");
+    });
+    $("dModal").classList.add("open");
+  }
+
+  function startEdit(p) {
+    $("dModal").classList.remove("open");
+    $("editId").value = p.id;
+    $("fName").value = p.name; $("fBuy").value = p.buy; $("fSell").value = p.sell; $("fQty").value = p.qty;
+    $("fBrand").value = p.brand || ""; $("fCat").value = p.cat || ""; $("fModel").value = p.model || "";
+    $("fRam").value = p.ram || ""; $("fColor").value = p.color || ""; $("fSku").value = p.sku || "";
+    $("fMin").value = p.min ?? ""; $("fWar").value = p.war || "";
+    fImg = p.img || ""; fMeta = p.imeta || ""; fImeis = (p.imeis || []).slice();
+    $("fTrack").checked = Boolean(p.track || fImeis.length);
+    $("imeiBox").classList.toggle("hidden", !$("fTrack").checked);
+    $("bSave").textContent = "Update Product";
+    $("bCancel").classList.remove("hidden");
+    renderPhoto(); renderFImeis(); updateCalc();
+    setMode(Boolean(p.brand || p.cat || p.model || p.ram || p.color || p.sku || p.war || p.track));
+    showView("vAdd");
+  }
+
+  function updateStor() {
+    let bytes = 0;
+    try { bytes = (localStorage.getItem(KEY) || "").length * 2; } catch {}
+    $("storTxt").textContent = `${(bytes / 1024).toFixed(1)} KB used locally`;
+    $("storCnt").textContent = `${items.length} items`;
+  }
+
+  async function pickImg(input, isDetail) {
+    const f = input.files && input.files[0]; input.value = "";
+    if (!f) return;
+    try {
+      const r = await compress(f);
+      if (isDetail && detailId) {
+        const p = items.find((x) => x.id === detailId);
+        if (p) { p.img = r.url; p.imeta = r.meta; wStore(KEY, items); openDetail(detailId); renderList(); toast("Photo updated"); }
+      } else {
+        fImg = r.url; fMeta = r.meta; $("eImg").classList.remove("show"); renderPhoto(); toast("Photo ready");
+      }
+    } catch (e) {
+      if (isDetail) toast(e.message, 1);
+      else { $("eImg").textContent = e.message; $("eImg").classList.add("show"); }
+    }
+  }
+
+  // Init
+  cfg = Object.assign({ cur: "৳" }, rStore(SET, {}));
+  $("curSel").value = cfg.cur;
+  const saved = rStore(KEY, null);
+  items = Array.isArray(saved) ? saved : SAMPLES.map((s) => ({ ...s, imeis: s.imeis.slice() }));
+  if (!Array.isArray(saved)) wStore(KEY, items);
+
+  $("navStock").onclick = () => showView("vList");
+  $("navAdd").onclick = () => { if (!$("editId").value) resetForm(); showView("vAdd"); };
+  $("btnSettings").onclick = () => showView("vSet");
+  $("lowPill").onclick = () => {
+    filter = "low";
+    $("chips").querySelectorAll(".chip").forEach((c) => c.classList.toggle("active", c.dataset.f === "low"));
+    renderList();
+  };
+
+  $("mQuick").onclick = () => setMode(false);
+  $("mDetail").onclick = () => setMode(true);
+  $("moreBtn").onclick = () => {
+    const open = !$("moreBody").classList.contains("open");
+    $("moreBody").classList.toggle("open", open);
+    $("moreIcon").textContent = open ? "−" : "+";
+  };
+
+  ["fBuy", "fSell", "fQty"].forEach((id) => $(id).oninput = updateCalc);
+  $("fCat").onchange = () => { if ($("fCat").value === "Mobile Phone") { $("fTrack").checked = true; $("imeiBox").classList.remove("hidden"); } };
+  $("fTrack").onchange = () => $("imeiBox").classList.toggle("hidden", !$("fTrack").checked);
+  $("bAddImei").onclick = () => {
+    const code = $("imeiIn").value.trim();
+    if (!/^\d{8,17}$/.test(code)) return toast("Enter 8–17 digits", 1);
+    const eid = $("editId").value;
+    if (fImeis.includes(code) || items.some((x) => x.id !== eid && (x.imeis || []).includes(code))) return toast("Duplicate IMEI", 1);
+    fImeis.push(code); $("imeiIn").value = ""; renderFImeis();
+    if ((parseInt($("fQty").value, 10) || 0) < fImeis.length) { $("fQty").value = fImeis.length; updateCalc(); }
+  };
+
+  $("bCam").onclick = () => $("camIn").click();
+  $("bCam2").onclick = () => $("camIn").click();
+  $("bGal").onclick = () => $("galIn").click();
+  $("bGal2").onclick = () => $("galIn").click();
+  $("bRem").onclick = () => { fImg = ""; fMeta = ""; renderPhoto(); };
+  $("camIn").onchange = () => pickImg($("camIn"), false);
+  $("galIn").onchange = () => pickImg($("galIn"), false);
+  $("dCamIn").onchange = () => pickImg($("dCamIn"), true);
+  $("dGalIn").onchange = () => pickImg($("dGalIn"), true);
+
+  $("form").onsubmit = (e) => {
+    e.preventDefault();
+    const name = $("fName").value.trim();
+    const bRaw = $("fBuy").value.trim(), sRaw = $("fSell").value.trim(), qRaw = $("fQty").value.trim();
+    const okN = !!name, okB = bRaw !== "" && Number(bRaw) >= 0, okS = sRaw !== "" && Number(sRaw) >= 0, okQ = qRaw !== "" && Number(qRaw) >= 0;
+    $("fName").classList.toggle("bad", !okN); $("eName").classList.toggle("show", !okN);
+    $("fBuy").classList.toggle("bad", !okB); $("eBuy").classList.toggle("show", !okB);
+    $("fSell").classList.toggle("bad", !okS); $("eSell").classList.toggle("show", !okS);
+    $("fQty").classList.toggle("bad", !okQ); $("eQty").classList.toggle("show", !okQ);
+    if (!okN || !okB || !okS || !okQ) return toast("Fill required fields", 1);
+
+    const eid = $("editId").value;
+    const obj = {
+      id: eid || ("p" + Date.now()),
+      name, buy: Number(bRaw), sell: Number(sRaw), qty: parseInt(qRaw, 10),
+      img: fImg, imeta: fMeta,
+      brand: $("fBrand").value.trim(), cat: $("fCat").value, model: $("fModel").value.trim(),
+      ram: $("fRam").value.trim(), color: $("fColor").value.trim(), sku: $("fSku").value.trim(),
+      min: $("fMin").value.trim(), war: $("fWar").value.trim(),
+      track: $("fTrack").checked, imeis: $("fTrack").checked ? fImeis.slice() : []
+    };
+    if (eid) { const i = items.findIndex((x) => x.id === eid); if (i > -1) items[i] = obj; }
+    else items.unshift(obj);
+
+    if (wStore(KEY, items)) { resetForm(); showView("vList"); toast(eid ? "Updated" : "Saved!"); }
+  };
+  $("bCancel").onclick = () => { resetForm(); showView("vList"); };
+
+  $("search").oninput = renderList;
+  $("chips").querySelectorAll(".chip").forEach((c) => {
+    c.onclick = () => {
+      $("chips").querySelectorAll(".chip").forEach((x) => x.classList.remove("active"));
+      c.classList.add("active"); filter = c.dataset.f; renderList();
+    };
+  });
+
+  $("dClose").onclick = () => $("dModal").classList.remove("open");
+  $("dModal").onclick = (e) => { if (e.target === $("dModal")) $("dModal").classList.remove("open"); };
+  $("cNo").onclick = () => { $("cModal").classList.remove("open"); onConfirm = null; };
+  $("cYes").onclick = () => { const fn = onConfirm; $("cModal").classList.remove("open"); onConfirm = null; if (fn) fn(); };
+
+  $("curSel").onchange = () => { cfg.cur = $("curSel").value; wStore(SET, cfg); updateCalc(); renderList(); };
+  $("bExp").onclick = () => {
+    const blob = new Blob([JSON.stringify({ cfg, items }, null, 2)], { type: "application/json" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+    a.download = "quickstock-backup.json"; a.click(); URL.revokeObjectURL(a.href); toast("Exported");
+  };
+  $("bImp").onclick = () => $("impIn").click();
+  $("impIn").onchange = () => {
+    const f = $("impIn").files && $("impIn").files[0]; $("impIn").value = ""; if (!f) return;
+    const fr = new FileReader();
+    fr.onload = () => {
+      try {
+        const d = JSON.parse(fr.result);
+        const list = Array.isArray(d) ? d : d.items;
+        if (!Array.isArray(list)) throw new Error();
+        items = list; if (d.cfg && d.cfg.cur) { cfg.cur = d.cfg.cur; $("curSel").value = cfg.cur; wStore(SET, cfg); }
+        wStore(KEY, items); updateStor(); renderList(); toast("Imported");
+      } catch { toast("Invalid JSON file", 1); }
+    };
+    fr.readAsText(f);
+  };
+  $("bSample").onclick = () => ask("Load Samples?", "Replace current list with 3 sample items?", () => {
+    items = SAMPLES.map((s) => ({ ...s, imeis: s.imeis.slice() })); wStore(KEY, items); updateStor(); renderList(); toast("Samples loaded");
+  });
+  $("bClear").onclick = () => ask("Clear All?", "Delete all saved products and photos?", () => {
+    items = []; wStore(KEY, items); updateStor(); renderList(); toast("Cleared");
+  });
+
+  renderList(); updateCalc();
+})();
+</script>
+</body>
+</html>
